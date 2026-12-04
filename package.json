@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/sveltekit",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "SvelteKit integration for the Exponential CMS: queries in load functions with the purge tags of the page, the webhook route that drops cached pages on content changes, and draft previews.",
   "keywords": [
     "exponential",
@@ -56,14 +56,14 @@
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "@exponentialcms/client": "^0.1.0"
+    "@exponentialcms/client": "^1.0.0"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#8e20043c697f56b3d2715e8ac8a01bad474d78b0",
+    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#95b848d09f22537d5807a0f4d0eadeb5e4b1cb5c",
     "@types/node": "^20.19.43",
     "eslint": "^10.16.0",
     "typescript": "^5.9.3",
