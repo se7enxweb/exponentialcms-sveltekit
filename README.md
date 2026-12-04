@@ -17,19 +17,25 @@ npm install @exponentialcms/client @exponentialcms/sveltekit
 // src/lib/exponential.ts
 import { createClient } from '@exponentialcms/client';
 export const client = createClient({ url: 'https://www.example.com', siteaccess: 'site' });
+```
 
+```ts
 // src/hooks.server.ts
+import type { Handle, HandleFetch } from '@sveltejs/kit';
 import { exponentialHandle, exponentialHandleFetch } from '@exponentialcms/sveltekit';
-export const handle = exponentialHandle(); // the page gets Cache-Tag: ez-all,c312,l868
-export const handleFetch = exponentialHandleFetch(); // the tags of universal loads (+page.ts) too
+export const handle: Handle = exponentialHandle(); // the page gets Cache-Tag: ez-all,c312,l868
+export const handleFetch: HandleFetch = exponentialHandleFetch(); // the tags of universal loads (+page.ts) too
+```
 
+```ts
 // src/routes/[...path]/+page.server.ts
+import type { RequestEvent } from '@sveltejs/kit';
 import { exponentialQuery } from '@exponentialcms/sveltekit';
 import { client } from '$lib/exponential';
 
 const NODE = 'query ($alias: String!) { node(urlAlias: $alias) { id name } }';
-export const load = async (event) => ({
-  page: (await exponentialQuery(event, client, NODE, { alias: event.params.path })).node,
+export const load = async (event: RequestEvent<{ path: string }>) => ({
+  page: (await exponentialQuery<{ node: { id: number; name: string } | null }>(event, client, NODE, { alias: event.params.path })).node,
 });
 ```
 
@@ -52,7 +58,7 @@ import { exponentialWebhookHandler } from '@exponentialcms/sveltekit';
 import { env } from '$env/dynamic/private';
 
 export const POST = exponentialWebhookHandler({
-  secret: env.EXPONENTIAL_WEBHOOK_SECRET,
+  secret: env['EXPONENTIAL_WEBHOOK_SECRET'] ?? '',
   invalidate: (tags) => cdn.purgeTags(tags), // your CDN or cache
 });
 ```
@@ -64,16 +70,69 @@ The signature (`X-Exponential-Signature`) is checked before anything is purged; 
 ```ts
 // src/routes/api/preview/+server.ts: /api/preview?token=<preview token>&to=/news/a
 import { exponentialPreviewHandler } from '@exponentialcms/sveltekit';
+import { client } from '$lib/exponential';
 export const GET = exponentialPreviewHandler({ client });
+```
 
-// a load function
+```ts
+// a server load
+import type { RequestEvent } from '@sveltejs/kit';
 import { previewTokenOf } from '@exponentialcms/sveltekit';
-const token = previewTokenOf(event); // the draft while the cookie is there
+export const load = async (event: RequestEvent) => {
+  const token = previewTokenOf(event); // the draft while the cookie is there
+  return { token: token ?? null };
+};
 ```
 
 The route checks the token with the site, keeps it in an HttpOnly cookie and redirects to a path of this site only.
 Preview tokens come from the mutation `createPreviewToken` (`@exponentialcms/write`). Rich text renders with
 `@exponentialcms/richtext` (`toHtml()`) and Svelte's `{@html}`, which is safe for its output.
+
+## Features
+
+- **Queries in load functions** with `exponentialQuery()`: SvelteKit's `event.fetch`, never the visitor's cookies, the
+  client's typed errors and retries.
+- **One cache-tag header per page** from every query of server and universal loads (`exponentialHandle()`,
+  `exponentialHandleFetch()`): `Cache-Tag`, `Surrogate-Key` or any header, with a tag limit.
+- **The webhook route** (`exponentialWebhookHandler()`): verifies Exponential's signature, drops repeated deliveries,
+  purges the tags of each event.
+- **Draft previews** (`exponentialPreviewHandler()`, `previewTokenOf()`): a checked token in an `HttpOnly` cookie,
+  redirects to this site only, previewed pages kept out of shared caches.
+- **No dependency on `@sveltejs/kit`**: structural types that accept SvelteKit 2's own.
+
+## Compatibility
+
+| | Supported | Tested in CI |
+|---|---|---|
+| Node.js | 20, 22, 24 | yes |
+| SvelteKit | 2.x | type shapes yes; a running app no |
+| Adapters | node, vercel, netlify, cloudflare, static (build time) | no (standard Web APIs only) |
+| `@exponentialcms/client` | ^1.0.0 (peer) | yes |
+| Exponential | 6.0 and later, GraphQL API on | through the client's contract tests |
+
+## Documentation
+
+Start at **[docs/README.md](docs/README.md)**: reading paths for beginners, framework developers, operations and
+maintainers.
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | install to tags, purges and previews |
+| [Configuration](docs/configuration.md) | every option, with type, default and example |
+| [Hooks and loads](docs/hooks-and-loads.md), [Revalidation](docs/revalidation.md), [Previews](docs/previews.md) | deep dives |
+| [Caching](docs/caching.md), [SSR, prerendering, adapters](docs/rendering-ssr-ssg-edge.md) | deployment |
+| [Authentication](docs/authentication.md), [Errors](docs/errors-and-retries.md), [Security](docs/security.md), [Performance](docs/performance.md) | operations |
+| [Testing](docs/testing.md), [Troubleshooting](docs/troubleshooting.md), [FAQ](docs/faq.md) | help |
+| [API reference](docs/api-reference.md) | every export, generated from the source |
+| [Exponential background](docs/exponential-background.md), [Glossary](docs/glossary.md), [Upgrading](docs/upgrading.md), [Maintainers](docs/maintainers.md) | reference |
+| [Examples](examples/README.md) | 8 runnable programs |
+
+## Development
+
+```bash
+npm ci
+npm run lint && npm run typecheck && npm test && npm run build && npm run docs:check && npm run examples
+```
 
 ## License
 
