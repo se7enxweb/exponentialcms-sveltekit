@@ -47,7 +47,8 @@ export async function load(event: RequestEvent) {
 | the cookie is not kept | `Secure` on plain http, or a `__Host-` name without https | serve over https, or `secure: false` in development |
 | the redirect goes to `/` | `to` was not a path of this site | pass a path such as `/news/a` |
 | the page shows the published version | the load does not read `previewTokenOf(event)`, or it is a universal load | read drafts in a server load |
-| `Max-Age=NaN` in the cookie | `maxAgeSeconds` was not a finite number | pass a number |
+| `TypeError` at start-up from the preview route | `maxAgeSeconds` not finite, or a bad `cookieName` or `path` | pass a number, a plain name, an absolute path |
+| 503 from the preview route | the site could not be asked | check the site; try again |
 
 ## Webhooks
 

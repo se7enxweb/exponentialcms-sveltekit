@@ -1,7 +1,7 @@
 # Draft previews (deep dive)
 
 **What this is.** How editors see unpublished drafts on the SvelteKit site: the preview token, the route that turns it
-into a cookie, the load that reads the draft, how the page stays out of shared caches, and the limits of this
+into a cookie, the load that reads the draft, how the page stays out of shared caches, and the checks of this
 implementation. **When to use it.** Editors want to check a draft as the site renders it before publishing.
 
 Quick example:
@@ -57,32 +57,28 @@ Universal loads (`+page.ts`) have no cookies; read drafts in server loads.
 
 ## Leaving the preview
 
-The package has no exit route. A small one:
+`exponentialPreviewExitHandler()` ends a preview: it drops the cookie (`Max-Age=0`) and redirects (307) to `?to=`, a
+path of this site only. It answers 405 to anything but `GET` and `HEAD`.
 
 ```ts
 // src/routes/api/preview/exit/+server.ts
-import type { RequestEvent } from '@sveltejs/kit';
-import { PREVIEW_COOKIE, safeRedirectPath } from '@exponentialcms/sveltekit';
+import { exponentialPreviewExitHandler } from '@exponentialcms/sveltekit';
 
-export function GET(event: RequestEvent): Response {
-  return new Response(null, {
-    status: 307,
-    headers: {
-      Location: safeRedirectPath(event.url.searchParams.get('to')),
-      'Set-Cookie': `${PREVIEW_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
-      'Cache-Control': 'no-store',
-    },
-  });
-}
+export const GET = exponentialPreviewExitHandler();
 ```
+
+Give it the same `cookieName` and `path` as the preview route. Link editors to `/api/preview/exit?to=/news` from the
+draft banner of your layout.
 
 ## Answers of the preview route
 
 | Status | When |
 |---|---|
 | 307 | the site accepted the token |
-| 400 | no `token`, or one with other characters than letters, digits, `_ . -` |
-| 401 | the site answered `preview: null`, a GraphQL error, **or could not be asked at all** (see Limits) |
+| 400 | no `token`, one with other characters than letters, digits, `_ . -`, or one longer than 4096 characters |
+| 401 | the site refused the token (`preview: null`, or a GraphQL error: expired, changed, secret key rotated) |
+| 405 | a method other than `GET` and `HEAD` |
+| 503 | the site could not be asked (network error, 5xx, rate limit, timeout): try again |
 
 Every answer is `Cache-Control: no-store`.
 
@@ -94,32 +90,17 @@ Every answer is `Cache-Control: no-store`.
 | `maxAgeSeconds` | `600` | the cookie's lifetime; the token's own expiry still applies |
 | `cookieName` | `exp_preview` | letters, digits, `_`, `-`; use the same name in `exponentialHandle({ previewCookie })` and `previewTokenOf(event, name)` |
 | `secure` | `true` on https | set `true` behind a TLS-terminating proxy |
+| `path` | `/` | the cookie's `Path`; an absolute path of letters, digits, `_ . / -` |
 
-## Limits
+## Checks when the route is made
 
-These are behaviors of the current version that differ from the client's own `createPreviewHandler()`; they are known
-and may change in a later version:
+| Option | Refused with `TypeError` |
+|---|---|
+| `maxAgeSeconds` | not a finite number (`NaN`, `Infinity`); a finite one is rounded down, at least 1 |
+| `cookieName` | other characters than letters, digits, `_` and `-` |
+| `path` | not an absolute path of letters, digits, `_ . / -` |
 
-| Behavior | Client's handler | This route | What to do |
-|---|---|---|---|
-| the site cannot be asked (network error, 5xx, rate limit) | 503 | **401** ("not valid or has expired") | tell editors to retry when a valid token is refused |
-| method check | 405 for anything but GET/HEAD | none (SvelteKit routes only `GET` to it) | export it as `GET` only |
-| `maxAgeSeconds` validation | `TypeError` unless finite | **none**: `NaN` writes `Max-Age=NaN`, `Infinity` writes `Max-Age=Infinity` | pass a finite number |
-| token length | at most 4096 characters | no limit | none needed for real tokens |
-| cookie `Path` | configurable | always `/` | none |
-| exit route | `createPreviewExitHandler()` | none | the recipe above |
-
-The client's handler works in SvelteKit too, if you prefer its behavior:
-
-```ts
-// src/routes/api/preview/+server.ts
-import type { RequestEvent } from '@sveltejs/kit';
-import { createPreviewHandler } from '@exponentialcms/client';
-import { client } from '$lib/exponential';
-
-const preview = createPreviewHandler({ client });
-export const GET = (event: RequestEvent) => preview(event.request);
-```
+The route is the client's `createPreviewHandler()` as a `+server.ts` handler, so both behave the same.
 
 ## Security notes
 
@@ -129,5 +110,5 @@ export const GET = (event: RequestEvent) => preview(event.request);
   Browsers then accept it only with `Secure`, `Path=/` and no `Domain`, so another subdomain cannot plant one. Serve
   the site over https (or set `secure: true`), or browsers drop the cookie.
 - `to` never leads off the site.
-- A previewed page is `private, no-store`, but **only** the tag header is removed: if your app sets CDN-specific cache
-  headers (`CDN-Cache-Control`, `Surrogate-Control`) on pages, remove them for previews yourself.
+- A previewed page is made private by `exponentialHandle()`: `private, no-store`, no tag header, no CDN cache header
+  (`CDN-Cache-Control`, `Surrogate-Control` ...) and `Vary: Cookie`, so no shared cache keeps a draft.

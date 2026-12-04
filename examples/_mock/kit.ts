@@ -58,6 +58,8 @@ export interface RenderOptions<TData> {
   render?: (data: TData) => string;
   /** Headers the page itself sets on its response. */
   pageHeaders?: Record<string, string>;
+  /** The status of the page's response (default 200; an error page is 404 or 500). */
+  status?: number;
 }
 
 export interface Rendered<TData> {
@@ -99,7 +101,7 @@ export async function renderPage<TData>(options: RenderOptions<TData>): Promise<
     if (options.serverLoad) data = await options.serverLoad(e);
     if (options.universalLoad) data = await options.universalLoad({ url: e.url, params: e.params, fetch: e.fetch, setHeaders: e.setHeaders });
     const html = options.render && data !== undefined ? options.render(data) : '<!doctype html>';
-    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', ...(options.pageHeaders ?? {}) } });
+    return new Response(html, { status: options.status ?? 200, headers: { 'Content-Type': 'text/html; charset=utf-8', ...(options.pageHeaders ?? {}) } });
   };
   const response = options.handle ? await options.handle({ event, resolve }) : await resolve(event);
   return { response, data, resolveOptions, fetched };

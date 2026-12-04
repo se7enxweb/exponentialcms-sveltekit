@@ -66,7 +66,9 @@ interpolation for you.
 
 ### Preview route
 
-See [previews.md](previews.md#limits): pass a finite `maxAgeSeconds`; a site that cannot be reached answers 401 there.
+The route checks its options when it is made (`maxAgeSeconds`, `cookieName`, `path`), refuses tokens over 4096
+characters, takes `GET` and `HEAD` only, and answers 503, not 401, when the site cannot be asked. End previews with
+`exponentialPreviewExitHandler()`. See [previews.md](previews.md).
 
 ## Reporting a vulnerability
 

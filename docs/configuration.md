@@ -82,24 +82,40 @@ Fixed behavior: `credentials: 'omit'` on every request; tags added to `locals[TA
 |---|---|---|---|
 | `secret` | `string` | (required) | The end point's signing secret. Empty throws `TypeError` at start-up. |
 | `invalidate` | `(tags, event) => void \| Promise<void>` | (required) | Purges the tags. A throw answers 500 and the site retries. |
-| `tagPrefix` | `string` | `''` | Prefixes every tag. The handle hook writes no prefix: leave this empty unless you prefix elsewhere too. |
+| `tagPrefix` | `string` | `''` | Prefixes every tag. Use the same value as `exponentialHandle({ tagPrefix })`. |
 | `onEvent` | `(event, info) => void \| Promise<void>` | none | After `invalidate`. |
 | `toleranceSeconds` | `number` | `300` | The replay window. |
 | `rememberDeliveries` | `number` | `1000` | Delivery ids remembered per server process. |
 | `maxBodyBytes` | `number` | `1048576` | Larger bodies answer 413. |
-
-`maxBodyBytes` exists in current client versions only; see [revalidation.md](revalidation.md#what-the-route-does).
 
 ## `exponentialPreviewHandler(options)` (`PreviewHandlerOptions`)
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `client` | `Pick<ExponentialClient, 'request'>` | (required) | Checks the token with `preview(token:)`; needs no sign-in. |
-| `maxAgeSeconds` | `number` | `600` | The cookie's `Max-Age`, rounded down, at least 1. Pass a finite number: `NaN` or `Infinity` is written as it is (see [previews.md](previews.md#limits)). |
+| `maxAgeSeconds` | `number` | `600` | The cookie's `Max-Age`, rounded down, at least 1. Not a finite number: `TypeError`. |
 | `cookieName` | `string` | `exp_preview` | Letters, digits, `_` and `-` only, else `TypeError`. |
 | `secure` | `boolean` | `true` when the request URL is `https:` | The `Secure` flag; set `true` behind a proxy that ends TLS. |
+| `path` | `string` | `/` | The cookie's `Path`: an absolute path of letters, digits, `_ . / -`, else `TypeError`. |
 
-The cookie's `Path` is always `/`.
+```ts
+import { exponentialPreviewHandler } from '@exponentialcms/sveltekit';
+
+export const GET = exponentialPreviewHandler({ client, maxAgeSeconds: 900, cookieName: 'exp_preview', secure: true, path: '/' });
+```
+
+## `exponentialPreviewExitHandler(options?)` (`PreviewExitOptions`)
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `cookieName` | `string` | `exp_preview` | The cookie to drop; as given to the preview route. |
+| `path` | `string` | `/` | The cookie's `Path`; as given to the preview route. |
+
+```ts
+import { exponentialPreviewExitHandler } from '@exponentialcms/sveltekit';
+
+export const GET = exponentialPreviewExitHandler({ cookieName: 'exp_preview', path: '/' });
+```
 
 ## `previewTokenOf(event, cookieName?)`
 

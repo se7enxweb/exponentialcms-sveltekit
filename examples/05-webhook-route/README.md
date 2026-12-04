@@ -16,7 +16,7 @@ It wraps `createWebhookReceiver()` of `@exponentialcms/client`, so it takes the 
 | 400 | not JSON, or no event (the end point needs `Payload=event`) |
 | 401 | missing, stale or wrong signature |
 | 405 | not `POST` |
-| 413 | body over `maxBodyBytes` (1 MiB; current client versions) |
+| 413 | body over `maxBodyBytes` (1 MiB) |
 
 Set up the end point on the site with
 `./console exp:graphql:webhooks --add=front --url=https://www.example.com/api/revalidate --events=publish,update,move,hide,reveal,trash,delete,clear --apply`.

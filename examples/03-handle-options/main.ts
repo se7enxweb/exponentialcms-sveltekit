@@ -1,4 +1,5 @@
-// The options of exponentialHandle(): another header (Fastly), a separator, the tag limit, and what it leaves alone.
+// The options of exponentialHandle(): another header (Fastly), a separator, the tag limit, a tag prefix, and what it
+// leaves alone: a page's own header, a page without queries, and answers that must never be tagged.
 import assert from 'node:assert/strict';
 import { createClient } from '@exponentialcms/client';
 import { exponentialHandle, exponentialQuery } from '@exponentialcms/sveltekit';
@@ -35,3 +36,19 @@ assert.equal(own.response.headers.get('Cache-Tag'), 'my-page');
 // a page without API queries gets no header at all
 const none = await renderPage({ url: 'https://www.example.com/', site: site.fetch, handle: exponentialHandle() });
 assert.equal(none.response.headers.has('Cache-Tag'), false);
+
+// a prefix on every tag (several sites in one CDN zone; the webhook route takes the same tagPrefix)
+const prefixed = await renderPage({ url: 'https://www.example.com/', site: site.fetch, handle: exponentialHandle({ tagPrefix: 'blog-' }), serverLoad: loadOf('Small') });
+assert.equal(prefixed.response.headers.get('Cache-Tag'), 'blog-ez-all,blog-c1,blog-l2');
+
+// never tagged: a private answer, an answer that sets a cookie, an answer that is not 2xx
+const personal = await renderPage({ url: 'https://www.example.com/', site: site.fetch, handle: exponentialHandle(), serverLoad: loadOf('Small'), pageHeaders: { 'Cache-Control': 'private, max-age=0' } });
+assert.equal(personal.response.headers.has('Cache-Tag'), false);
+const cookie = await renderPage({ url: 'https://www.example.com/', site: site.fetch, handle: exponentialHandle(), serverLoad: loadOf('Small'), pageHeaders: { 'Set-Cookie': 'session=abc' } });
+assert.equal(cookie.response.headers.has('Cache-Tag'), false);
+const notFound = await renderPage({ url: 'https://www.example.com/', site: site.fetch, handle: exponentialHandle(), serverLoad: loadOf('Small'), status: 404 });
+assert.equal(notFound.response.headers.has('Cache-Tag'), false);
+
+// options are checked when the hook is made
+assert.throws(() => exponentialHandle({ maxTags: Number.NaN }), TypeError);
+assert.throws(() => exponentialHandle({ tagPrefix: 'blog tags' }), TypeError);

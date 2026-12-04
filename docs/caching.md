@@ -52,46 +52,43 @@ The header length is not checked: 500 tags of Exponential's kind (`c312`, `pl556
 CDN's limit (Cloudflare and Fastly read 16 KB). If you raise `maxTags` far above 500, keep the header under your CDN's
 limit yourself; the client's `cdnCacheTagHeaders()` checks it if you write the header with it.
 
-## What the hook does not check
+## Answers that are never tagged
 
-The hook writes tags on any response with collected tags, whatever:
+The hook never makes an answer more public than it is:
 
-| Response | Tagged? | Risk | Do |
-|---|---|---|---|
-| `Cache-Control: private` or `no-store` | yes | none: a CDN does not keep it | nothing |
-| a `Set-Cookie` header | yes | a CDN that keeps it would serve one visitor's cookie | do not set cookies on cacheable pages, or set `private` |
-| an error page (404, 500) | yes | error pages are purged with their content: harmless | short `Cache-Control` on errors |
-| a draft (preview cookie) | **no**: private, no-store | | |
-
-The client's `applyCacheTags()` (newer client versions) refuses to tag private and cookie-setting answers; write the
-header yourself with it if you need that strictness.
+| Response | Tagged? | Why |
+|---|---|---|
+| `Cache-Control: private` or `no-store` | no | a CDN does not keep it; tags would only mislead |
+| a `Set-Cookie` header | no | a CDN that kept it would hand one visitor's cookie to others |
+| not 2xx (a redirect, 404, 500) | no | error pages and redirects stay out of tag purges |
+| a draft (preview cookie) | no: made private | see [Drafts](#drafts) |
+| a page that set the tag header itself | left as it is | your header wins |
 
 ## Drafts
 
-With the preview cookie, the response gets `Cache-Control: private, no-store` and the tag header is deleted. Other
-CDN headers your app sets (`CDN-Cache-Control`, `Surrogate-Control`) are **not** removed, and no `Vary: Cookie` is
-added: if your app sets such headers, do not set them on previews. See [previews.md](previews.md).
+With the preview cookie, the response is made private with the client's `makePrivate()`: `Cache-Control: private,
+no-store`, no tag header, no CDN cache header (`CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control`,
+`Vercel-CDN-Cache-Control`, `Netlify-CDN-Cache-Control`, `Surrogate-Control`, `Edge-Control`, `X-Accel-Expires`), and
+`Vary: Cookie`. See [previews.md](previews.md).
 
 ## Prefixes
 
-The hook writes tags without a prefix. Several sites in one CDN zone need prefixed tags; the hook cannot do that today.
-Write the header yourself from `cacheTagsOf(event)` in a later hook, with the client's `cdnCacheTagHeaders(tags, cdn,
-prefix)`, and set the same `tagPrefix` on the webhook route.
+Several sites in one CDN zone need prefixed tags. `exponentialHandle({ tagPrefix: 'blog-' })` puts the prefix in front
+of every tag (letters, digits, `_ . -`; anything else throws `TypeError` when the hook is made). Set the same
+`tagPrefix` on the webhook route, so purges name the same tags:
+
+```ts
+import { exponentialHandle, exponentialWebhookHandler } from '@exponentialcms/sveltekit';
+
+export const handle = exponentialHandle({ tagPrefix: 'blog-' });
+export const POST = exponentialWebhookHandler({ secret: 'the-secret', tagPrefix: 'blog-', invalidate: (tags) => console.log(tags) });
+```
 
 ## Searches and lists
 
-`children` lists are tagged `pl<parent>`, so a new child purges the listing. A `search` is tagged `dq`, which no event
-names: purge `dq` yourself on every event (in `invalidate`) or give search pages a short lifetime.
-
-```ts
-import { env } from '$env/dynamic/private';
-import { exponentialWebhookHandler } from '@exponentialcms/sveltekit';
-
-export const POST = exponentialWebhookHandler({
-  secret: env['EXPONENTIAL_WEBHOOK_SECRET'] ?? '',
-  invalidate: (tags) => cdn.purgeTags([...tags, 'dq']),
-});
-```
+`children` lists are tagged `pl<parent>` (and `p<ancestor>` for deeper lists), so a new child purges the listing. A
+`search` is tagged `dq`; the client's `tagsForEvent()` names `dq` for every event that changes content, so search
+pages are purged with the webhook route as it is.
 
 ## The server's own cache
 

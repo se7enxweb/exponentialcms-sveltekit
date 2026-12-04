@@ -23,7 +23,7 @@ export const POST = exponentialWebhookHandler({
 2. The CDN keeps the page and remembers its tags.
 3. An editor publishes object 312 (at node 868, below 556). Exponential writes the event to its journal and sends a
    signed webhook.
-4. The route verifies it and calls `invalidate(['c312', 'l868', 'pl556', 'l556'])`.
+4. The route verifies it and calls `invalidate(['c312', 'l868', 'pl556', 'l556', 'p556', 'dq'])`.
 5. Your `invalidate` asks the CDN to purge those tags. Pages that show object 312, or list the children of 556, go.
 
 ## Set-up on the site
@@ -52,10 +52,9 @@ send `Payload=event` (the default).
 | `tagsForEvent(event)` (`ez-all` for `clear` and for events without ids), `invalidate(tags, event)`, `onEvent` | a throw answers 500, and the site retries |
 | done | 204 |
 
-**Which client version.** The route is the receiver of the `@exponentialcms/client` your app installs (a peer
-dependency), so it behaves like that version. Current client versions read at most `maxBodyBytes` (413 beyond) and
-verify the signature over the raw bytes; client commits from before that change (such as the one this repository's
-tests pin) read the whole body as text and verify over it, and have no `maxBodyBytes`. Install a current client.
+**Body limit and raw bytes.** The route is the receiver of the `@exponentialcms/client` your app installs (a peer
+dependency). It reads at most `maxBodyBytes` (1 MiB; a larger body, declared or streamed, answers 413) and verifies
+the signature over the bytes exactly as they arrived.
 
 ## Purge functions
 
@@ -106,10 +105,10 @@ Your own in-memory or Redis cache keyed by tag works the same way: delete the en
   so a repeat does no harm.
 - **De-duplication is per server process**, in memory. Serverless functions (Vercel, Netlify, Cloudflare) start fresh
   often, so expect repeats; they are harmless for purging.
-- **No prefix in the page header.** `exponentialHandle()` writes tags without a prefix. Keep `tagPrefix` empty unless
-  you also prefix on the page side (for example by writing the header yourself).
-- **Searches.** A page built from `search` is tagged `dq`; no event names `dq`. Such pages are purged by `ez-all`
-  only (a `clear`), so give them a short cache lifetime.
+- **Prefixes on both sides.** Give `exponentialHandle({ tagPrefix })` and the route's `tagPrefix` the same value, or
+  purges name tags the pages do not carry.
+- **Searches.** A page built from `search` is tagged `dq`, and every event that changes content purges `dq`, so
+  search pages are purged often: give them a cache lifetime that fits.
 - **Signing secret rotation.** Set the new secret on the site (Setup > Secrets) and in the app's environment at the
   same time; deliveries in between answer 401 and are retried.
 - **Static (prerendered) pages** are not purged by a CDN purge alone: they need a rebuild. See

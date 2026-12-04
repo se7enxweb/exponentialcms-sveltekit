@@ -27,7 +27,7 @@ async function delivery(event: Record<string, unknown>, id: string, secret = 'th
 const ok = await POST(await delivery({ event: 'publish', objectId: 312, nodeIds: [868], parentNodeIds: [556] }, 'd1'));
 show(ok.status, purged[0]);
 assert.equal(ok.status, 204);
-assert.deepEqual(purged[0], ['c312', 'l868', 'pl556', 'l556']);
+assert.deepEqual(purged[0], ['c312', 'l868', 'pl556', 'l556', 'p556', 'dq']);
 
 // the same delivery again (at-least-once delivery): 200, nothing purged twice
 assert.equal((await POST(await delivery({ event: 'publish', objectId: 312 }, 'd1'))).status, 200);

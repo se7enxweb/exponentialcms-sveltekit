@@ -6,5 +6,12 @@
 
 export { TAGS_LOCAL, cacheTagsOf, exponentialHandle, exponentialHandleFetch, exponentialQuery, isApiHeader } from './load.js';
 export type { ExponentialHandleOptions, HandleEventLike, QueryEventLike, ResolveLike, ResolveOptionsLike } from './load.js';
-export { PREVIEW_COOKIE, exponentialPreviewHandler, exponentialWebhookHandler, previewTokenOf, safeRedirectPath } from './endpoints.js';
-export type { PreviewHandlerOptions, RequestHandlerLike } from './endpoints.js';
+export {
+  PREVIEW_COOKIE,
+  exponentialPreviewExitHandler,
+  exponentialPreviewHandler,
+  exponentialWebhookHandler,
+  previewTokenOf,
+  safeRedirectPath,
+} from './endpoints.js';
+export type { PreviewExitOptions, PreviewHandlerOptions, RequestHandlerLike } from './endpoints.js';

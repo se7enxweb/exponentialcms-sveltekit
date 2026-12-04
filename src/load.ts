@@ -20,6 +20,7 @@
  */
 
 import type { ClientResult, ExponentialClient, FetchLike, TypedDocument } from '@exponentialcms/client';
+import { isPrivateCacheControl, makePrivate } from '@exponentialcms/client';
 import { PREVIEW_COOKIE } from './endpoints.js';
 
 /**
@@ -119,6 +120,7 @@ export type ResolveLike<E> = (event: E, opts?: ResolveOptionsLike) => Response |
  * const options: ExponentialHandleOptions = {
  *   header: 'Surrogate-Key',  // Fastly; the separator becomes a space
  *   maxTags: 300,
+ *   tagPrefix: 'blog-',       // the same prefix as the webhook route's tagPrefix
  *   previewCookie: 'exp_preview',
  *   filterSerializedResponseHeaders: (name) => name === 'x-my-header',
  * };
@@ -130,8 +132,13 @@ export interface ExponentialHandleOptions {
   header?: string;
   /** The separator between tags (default ',', ' ' for Surrogate-Key). */
   separator?: string;
-  /** The most tags a page names; with more, only ez-all (which every change purges). Default 500. */
+  /** The most tags a page names; with more, only ez-all (which every change purges). A positive integer; default 500. */
   maxTags?: number;
+  /**
+   * Put in front of every tag (several sites in one CDN zone): letters, digits, `_ . -`. Default none. Use the same
+   * value as the webhook route's `tagPrefix`.
+   */
+  tagPrefix?: string;
   /** The preview cookie (default exp_preview): a page rendered with it is never stored by a shared cache. */
   previewCookie?: string;
   /** The app's own filter of the response headers a universal load may read (the API's own are always allowed). */
@@ -262,12 +269,18 @@ export function exponentialHandleFetch<E extends { locals: object }>(
 
 /**
  * A `handle` hook: starts the tag set of each request in `event.locals`, lets universal loads read the API's headers
- * (`filterSerializedResponseHeaders`), and writes the collected tags on the page's response in one header. A page
- * rendered with the preview cookie gets `Cache-Control: private, no-store` and no tag header. A page that set the
- * header itself, or collected no tags, is left as it is. Annotate it with SvelteKit's `Handle` type, so the event type
- * is SvelteKit's.
+ * (`filterSerializedResponseHeaders`), and writes the collected tags on the page's response in one header. It never
+ * makes an answer more public than it is:
+ * - a page rendered with the preview cookie is made private: `Cache-Control: private, no-store`, no tag header, no CDN
+ *   cache header (`CDN-Cache-Control`, `Surrogate-Control` ...), and `Vary: Cookie`;
+ * - a response that is private (`private` or `no-store`), sets a cookie, or is not 2xx gets no tags;
+ * - a page that set the tag header itself, or collected no tags, is left as it is.
+ *
+ * Annotate it with SvelteKit's `Handle` type, so the event type is SvelteKit's.
  *
  * @param options - See {@link ExponentialHandleOptions}.
+ * @throws TypeError when `maxTags` is not a positive integer or `tagPrefix` holds other characters than letters,
+ *   digits, `_ . -`.
  *
  * @example
  * ```ts
@@ -288,7 +301,14 @@ export function exponentialHandle<E extends HandleEventLike>(
 ): (input: { event: E; resolve: ResolveLike<E> }) => Promise<Response> {
   const header = options.header ?? 'Cache-Tag';
   const separator = options.separator ?? (header.toLowerCase() === 'surrogate-key' ? ' ' : ',');
-  const maxTags = Math.max(1, options.maxTags ?? 500);
+  const maxTags = options.maxTags ?? 500;
+  if (!Number.isInteger(maxTags) || maxTags < 1) {
+    throw new TypeError('maxTags is a positive integer');
+  }
+  const prefix = options.tagPrefix ?? '';
+  if (!/^[A-Za-z0-9_.-]*$/.test(prefix)) {
+    throw new TypeError('a tag prefix holds letters, digits, _ . and - only');
+  }
   const previewCookie = options.previewCookie ?? PREVIEW_COOKIE;
   const appFilter = options.filterSerializedResponseHeaders;
   return async ({ event, resolve }) => {
@@ -298,16 +318,24 @@ export function exponentialHandle<E extends HandleEventLike>(
       filterSerializedResponseHeaders: (name, value) => isApiHeader(name) || (appFilter ? appFilter(name, value) : false),
     });
     const preview = event.cookies?.get(previewCookie) !== undefined;
-    if (!preview && (tags.size === 0 || response.headers.has(header))) {
-      return response;
+    if (!preview) {
+      // nothing to write, the page's own header, or an answer that must not be tagged (private, a cookie, not 2xx)
+      const untaggable =
+        response.status < 200 ||
+        response.status > 299 ||
+        response.headers.has('Set-Cookie') ||
+        isPrivateCacheControl(response.headers.get('Cache-Control'));
+      if (tags.size === 0 || response.headers.has(header) || untaggable) {
+        return response;
+      }
     }
     const set = (headers: Headers): void => {
       if (preview) {
-        // a draft: never in a shared cache, and no tags that a purge would act on
-        headers.set('Cache-Control', 'private, no-store');
+        // a draft: never in a shared cache, no CDN cache header, no tags that a purge would act on, Vary: Cookie
+        makePrivate(headers);
         headers.delete(header);
       } else {
-        headers.set(header, (tags.size > maxTags ? ['ez-all'] : [...tags]).join(separator));
+        headers.set(header, (tags.size > maxTags ? ['ez-all'] : [...tags]).map((tag) => prefix + tag).join(separator));
       }
     };
     try {

@@ -95,17 +95,10 @@ types if the compile check fails.
 
 ## Following the client
 
-The devDependency pins a client commit for tests. The webhook route inherits the installed client's receiver: when the
-client gains features (`maxBodyBytes`, raw-byte verification), move the pin forward and update
-[revalidation.md](revalidation.md).
-
-## Known differences to fix in a future version
-
-Documented in [previews.md](previews.md#limits) and [caching.md](caching.md): the preview route answers 401 when the
-site is unreachable (the client's answers 503), does not validate `maxAgeSeconds`, has no token length limit and no
-exit route; the handle hook tags private, cookie-setting and error responses, removes only the tag header for
-previews, and has no tag prefix. Each change of behavior needs a changelog entry; a stricter default is a minor
-version only when no documented use breaks.
+The devDependency pins a client commit for tests. The webhook route, the preview route and the exit route are the
+installed client's receiver and handlers, and the handle hook uses its `makePrivate()` and `isPrivateCacheControl()`:
+when the client changes them, move the pin forward and update [revalidation.md](revalidation.md) and
+[previews.md](previews.md).
 
 ## Release checklist
 

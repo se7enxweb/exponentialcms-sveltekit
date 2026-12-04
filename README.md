@@ -51,9 +51,10 @@ a universal load has no `locals`, so `exponentialHandleFetch()` collects the tag
 (pass your own `handleFetch` to it to chain). The handle hook writes them on the response once, however many loads ran
 (`setHeaders()` allows a header only once), and lets universal loads read the headers of the API
 (`filterSerializedResponseHeaders`; chain your own with the option of that name). Options: `header` (`Cache-Tag`;
-`Surrogate-Key` joins with spaces), `separator`, `maxTags` (500; above it only `ez-all`), `previewCookie`. A header
-the page set itself is kept. A page rendered with the preview cookie gets `Cache-Control: private, no-store` and no
-tags, so a shared cache never keeps a draft.
+`Surrogate-Key` joins with spaces), `separator`, `maxTags` (500; above it only `ez-all`), `tagPrefix`, `previewCookie`.
+A header the page set itself is kept. The hook never makes an answer more public than it is: a private answer, one
+that sets a cookie, and one that is not 2xx get no tags, and a page rendered with the preview cookie is made private
+(`private, no-store`, no tag or CDN cache header, `Vary: Cookie`), so a shared cache never keeps a draft.
 
 ## Revalidation
 
@@ -80,6 +81,12 @@ export const GET = exponentialPreviewHandler({ client });
 ```
 
 ```ts
+// src/routes/api/preview/exit/+server.ts: /api/preview/exit?to=/news/a ends the preview
+import { exponentialPreviewExitHandler } from '@exponentialcms/sveltekit';
+export const GET = exponentialPreviewExitHandler();
+```
+
+```ts
 // a server load
 import type { RequestEvent } from '@sveltejs/kit';
 import { previewTokenOf } from '@exponentialcms/sveltekit';
@@ -89,7 +96,9 @@ export const load = async (event: RequestEvent) => {
 };
 ```
 
-The route checks the token with the site, keeps it in an HttpOnly cookie and redirects to a path of this site only.
+The route checks the token with the site, keeps it in an HttpOnly cookie and redirects to a path of this site only
+(401 when the site refuses the token, 503 when it cannot be asked, 405 for methods other than GET and HEAD); the exit
+route drops the cookie.
 Preview tokens come from the mutation `createPreviewToken` (`@exponentialcms/write`). Rich text renders with
 `@exponentialcms/richtext` (`toHtml()`) and Svelte's `{@html}`, which is safe for its output.
 
@@ -101,8 +110,8 @@ Preview tokens come from the mutation `createPreviewToken` (`@exponentialcms/wri
   `exponentialHandleFetch()`): `Cache-Tag`, `Surrogate-Key` or any header, with a tag limit.
 - **The webhook route** (`exponentialWebhookHandler()`): verifies Exponential's signature, drops repeated deliveries,
   purges the tags of each event.
-- **Draft previews** (`exponentialPreviewHandler()`, `previewTokenOf()`): a checked token in an `HttpOnly` cookie,
-  redirects to this site only, previewed pages kept out of shared caches.
+- **Draft previews** (`exponentialPreviewHandler()`, `exponentialPreviewExitHandler()`, `previewTokenOf()`): a checked
+  token in an `HttpOnly` cookie, redirects to this site only, previewed pages kept out of shared caches, an exit route.
 - **No dependency on `@sveltejs/kit`**: structural types that accept SvelteKit 2's own.
 
 ## Compatibility

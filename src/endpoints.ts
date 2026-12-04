@@ -9,13 +9,22 @@
  *
  *   // src/routes/api/preview/+server.ts: /api/preview?token=<preview token>&to=/path
  *   export const GET = exponentialPreviewHandler({ client });
+ *   // src/routes/api/preview/exit/+server.ts: /api/preview/exit?to=/path
+ *   export const GET = exponentialPreviewExitHandler();
  *
  *   // a load function of the page: the draft while the cookie is there
  *   const token = previewTokenOf(event);
  *   const data = token ? await client.request(PREVIEW_QUERY, { token }) : await exponentialQuery(event, client, PAGE_QUERY);
  */
 
-import { createWebhookReceiver, webhookResponse, type ExponentialClient, type WebhookReceiverOptions } from '@exponentialcms/client';
+import {
+  createPreviewExitHandler,
+  createPreviewHandler,
+  createWebhookReceiver,
+  webhookResponse,
+  type ExponentialClient,
+  type WebhookReceiverOptions,
+} from '@exponentialcms/client';
 
 /**
  * The default name of the preview cookie: `exp_preview`.
@@ -116,7 +125,7 @@ export function safeRedirectPath(to: string | null): string {
  * ```ts
  * import type { PreviewHandlerOptions } from '@exponentialcms/sveltekit';
  *
- * const options: PreviewHandlerOptions = { client, maxAgeSeconds: 900, cookieName: 'exp_preview', secure: true };
+ * const options: PreviewHandlerOptions = { client, maxAgeSeconds: 900, cookieName: 'exp_preview', secure: true, path: '/' };
  * ```
  */
 export interface PreviewHandlerOptions {
@@ -128,16 +137,21 @@ export interface PreviewHandlerOptions {
   cookieName?: string;
   /** The Secure flag of the cookie (default: when the request is https; set true behind a proxy that ends TLS). */
   secure?: boolean;
+  /** The cookie's Path (default /): an absolute path of letters, digits, `_ . / -`. */
+  path?: string;
 }
 
 /**
  * The GET handler of the preview route (`/api/preview?token=<token>&to=/path`): checks the token with the site
- * (`preview(token:)`), keeps it in an `HttpOnly`, `SameSite=Lax` cookie (`Path=/`) and redirects (307) to the path, a
- * path of this site only. 400 without a well-formed token (letters, digits, `_ . -`), 401 when the site refuses it or
- * cannot be asked. Every answer is `Cache-Control: no-store`.
+ * (`preview(token:)`), keeps it in an `HttpOnly`, `SameSite=Lax` cookie and redirects (307) to the path, a path of this
+ * site only. It is the client's `createPreviewHandler()` as a `+server.ts` handler. Answers: 400 without a well-formed
+ * token (letters, digits, `_ . -`, at most 4096 characters), 401 when the site refuses the token, 503 when the site
+ * cannot be asked (network, 5xx, rate limit, timeout), 405 for a method other than GET and HEAD. Every answer is
+ * `Cache-Control: no-store`.
  *
  * @param options - See {@link PreviewHandlerOptions}.
- * @throws TypeError for a cookie name with other characters than letters, digits, `_` and `-`.
+ * @throws TypeError for a cookie name with other characters than letters, digits, `_` and `-`, a cookie path that is
+ *   not an absolute path of letters, digits, `_ . / -`, or a `maxAgeSeconds` that is not a finite number.
  *
  * @example
  * ```ts
@@ -146,41 +160,63 @@ export interface PreviewHandlerOptions {
  *
  * // src/routes/api/preview/+server.ts
  * export const GET = exponentialPreviewHandler({ client });
+ * export const HEAD = GET;
  * ```
  */
 export function exponentialPreviewHandler(options: PreviewHandlerOptions): RequestHandlerLike {
-  const cookie = options.cookieName ?? PREVIEW_COOKIE;
-  if (!/^[\w-]+$/.test(cookie)) {
-    throw new TypeError('the cookie name may hold letters, digits, _ and - only');
-  }
-  const refuse = (text: string, status: number) => new Response(text, { status, headers: { 'Cache-Control': 'no-store' } });
-  const maxAge = Math.max(1, Math.floor(options.maxAgeSeconds ?? 600));
-  return async ({ url }) => {
-    const token = url.searchParams.get('token');
-    if (!token || !/^[\w.-]+$/.test(token)) {
-      return refuse('a preview token is needed', 400);
-    }
-    try {
-      const data = await options.client.request<{ preview: { id: number } | null }>(
-        'query ExponentialPreviewCheck($token: String!) { preview(token: $token) { id } }',
-        { token },
-      );
-      if (!data.preview) {
-        return refuse('the preview token is not valid', 401);
-      }
-    } catch {
-      return refuse('the preview token is not valid or has expired', 401);
-    }
-    const secure = (options.secure ?? url.protocol === 'https:') ? '; Secure' : '';
-    return new Response(null, {
-      status: 307,
-      headers: {
-        Location: safeRedirectPath(url.searchParams.get('to')),
-        'Set-Cookie': `${cookie}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`,
-        'Cache-Control': 'no-store',
-      },
-    });
-  };
+  const handle = createPreviewHandler({
+    client: options.client,
+    ...(options.maxAgeSeconds === undefined ? {} : { maxAgeSeconds: options.maxAgeSeconds }),
+    ...(options.cookieName === undefined ? {} : { cookieName: options.cookieName }),
+    ...(options.secure === undefined ? {} : { secure: options.secure }),
+    ...(options.path === undefined ? {} : { path: options.path }),
+  });
+  return async ({ request }) => handle(request);
+}
+
+/**
+ * The options of {@link exponentialPreviewExitHandler}: the cookie it drops, as given to
+ * {@link exponentialPreviewHandler}.
+ *
+ * @example
+ * ```ts
+ * import type { PreviewExitOptions } from '@exponentialcms/sveltekit';
+ *
+ * const options: PreviewExitOptions = { cookieName: 'exp_preview', path: '/' };
+ * ```
+ */
+export interface PreviewExitOptions {
+  /** The cookie name (default exp_preview). */
+  cookieName?: string;
+  /** The cookie's Path (default /). */
+  path?: string;
+}
+
+/**
+ * The GET handler that ends a preview (`/api/preview/exit?to=/path`): drops the preview cookie (`Max-Age=0`) and
+ * redirects (307) to the path, a path of this site only. 405 for a method other than GET and HEAD. Every answer is
+ * `Cache-Control: no-store`.
+ *
+ * @param options - See {@link PreviewExitOptions}.
+ * @throws TypeError for an invalid cookie name or path, as {@link exponentialPreviewHandler}.
+ *
+ * @example
+ * ```ts
+ * import { exponentialPreviewExitHandler } from '@exponentialcms/sveltekit';
+ *
+ * // src/routes/api/preview/exit/+server.ts
+ * export const GET = exponentialPreviewExitHandler();
+ * ```
+ */
+export function exponentialPreviewExitHandler(options: PreviewExitOptions = {}): RequestHandlerLike {
+  const exit = createPreviewExitHandler({
+    ...(options.cookieName === undefined ? {} : { cookieName: options.cookieName }),
+    ...(options.path === undefined ? {} : { path: options.path }),
+  });
+  return async ({ request }) =>
+    request.method === 'GET' || request.method === 'HEAD'
+      ? exit(request)
+      : new Response('GET only', { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
 /**
@@ -205,5 +241,5 @@ export function exponentialPreviewHandler(options: PreviewHandlerOptions): Reque
  */
 export function previewTokenOf(event: { cookies: { get(name: string): string | undefined } }, cookieName = PREVIEW_COOKIE): string | undefined {
   const token = event.cookies.get(cookieName);
-  return token && /^[\w.-]+$/.test(token) ? token : undefined;
+  return token && /^[\w.-]{1,4096}$/.test(token) ? token : undefined;
 }

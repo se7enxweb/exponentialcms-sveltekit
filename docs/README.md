@@ -33,7 +33,7 @@ export const handleFetch: HandleFetch = exponentialHandleFetch();
 | [configuration.md](configuration.md) | every option and parameter, with type, default and example |
 | [hooks-and-loads.md](hooks-and-loads.md) | deep dive: what happens on each request, server vs universal loads, streaming, chaining |
 | [revalidation.md](revalidation.md) | deep dive: the webhook route, purge functions per CDN, guarantees |
-| [previews.md](previews.md) | deep dive: the preview flow, an exit route, limits |
+| [previews.md](previews.md) | deep dive: the preview flow, the exit route, the checks |
 | [authentication.md](authentication.md) | which credentials where, keys in `$lib/server`, signed-in visitors |
 | [errors-and-retries.md](errors-and-retries.md) | errors of loads, start-up errors, route answers |
 | [caching.md](caching.md) | headers per CDN, tag limits, drafts, prefixes, searches |

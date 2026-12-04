@@ -40,7 +40,7 @@ Prerendered pages need a rebuild on change; see [rendering-ssr-ssg-edge.md](rend
 They are private (`no-store`); tags on them would be meaningless.
 
 **Is there a preview exit route?**
-Not in this version; [previews.md](previews.md#leaving-the-preview) has a ten-line one.
+Yes: `exponentialPreviewExitHandler()`, see [previews.md](previews.md#leaving-the-preview).
 
 **Svelte 4 or 5?**
 Both: the package contains no Svelte components.

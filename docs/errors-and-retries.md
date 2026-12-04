@@ -47,8 +47,13 @@ A node the visitor may not read, or that does not exist, is **not** an error: `n
 | Call | Throws | When |
 |---|---|---|
 | `exponentialWebhookHandler({ secret: '' })` | `TypeError` | the secret is empty (an unset environment variable) |
-| `exponentialWebhookHandler({ maxBodyBytes: 0 })` | `TypeError` | not a positive integer (current client versions) |
+| `exponentialWebhookHandler({ maxBodyBytes: 0 })` | `TypeError` | not a positive integer |
 | `exponentialPreviewHandler({ cookieName: 'a;b' })` | `TypeError` | the cookie name has other characters than letters, digits, `_`, `-` |
+| `exponentialPreviewHandler({ maxAgeSeconds: NaN })` | `TypeError` | not a finite number |
+| `exponentialPreviewHandler({ path: 'news' })` | `TypeError` | not an absolute path of letters, digits, `_ . / -` |
+| `exponentialPreviewExitHandler({ cookieName: 'a;b' })` | `TypeError` | as the preview route |
+| `exponentialHandle({ maxTags: NaN })` | `TypeError` | not a positive integer |
+| `exponentialHandle({ tagPrefix: 'a b' })` | `TypeError` | other characters than letters, digits, `_ . -` |
 
 `$env/dynamic/private` is read at start-up in these calls: an unset secret fails the server's start, which is what you
 want.
@@ -64,7 +69,7 @@ Webhook route (`exponentialWebhookHandler`):
 | 400 | reason | not JSON, or no `data.contentEvent` |
 | 401 | `missing`, `stale_timestamp`, `bad_signature` | the signature check failed |
 | 405 | `POST only` | another method |
-| 413 | reason | body over `maxBodyBytes` (current client versions only) |
+| 413 | reason | body over `maxBodyBytes` |
 | 500 | SvelteKit's | your `invalidate` or `onEvent` threw; the site retries |
 
 Preview route (`exponentialPreviewHandler`):
@@ -72,9 +77,13 @@ Preview route (`exponentialPreviewHandler`):
 | Status | Body | When |
 |---|---|---|
 | 307 | none | entered the preview |
-| 400 | `a preview token is needed` | no token, or a malformed one |
+| 400 | `a preview token is needed` | no token, a malformed one, or one over 4096 characters |
 | 401 | `the preview token is not valid` | the site answered `preview: null` |
-| 401 | `the preview token is not valid or has expired` | the site refused it with an error, **or could not be reached** |
+| 401 | `the preview token is not valid or has expired` | the site refused it with an error |
+| 405 | `GET only` | another method |
+| 503 | `the site could not check the preview token, try again` | the site could not be asked (network, 5xx, rate limit, timeout) |
+
+Exit route (`exponentialPreviewExitHandler`): 307 (cookie dropped), 405 for another method.
 
 ## Retries
 
