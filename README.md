@@ -1,5 +1,7 @@
 # @exponentialcms/sveltekit
 
+[![CI](https://github.com/se7enxweb/exponentialcms-sveltekit/actions/workflows/ci.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-sveltekit/actions/workflows/ci.yml) [![Live integration](https://github.com/se7enxweb/exponentialcms-sveltekit/actions/workflows/live.yml/badge.svg)](https://github.com/se7enxweb/exponentialcms-sveltekit/actions/workflows/live.yml)
+
 SvelteKit integration for the [Exponential CMS](https://github.com/se7enxweb/exponential): queries in load functions
 with SvelteKit's `fetch` and the purge tags of the page in one header, the webhook route that drops cached pages when
 content changes, and draft previews. TypeScript, ESM and CommonJS, Node 20+, no runtime dependencies
