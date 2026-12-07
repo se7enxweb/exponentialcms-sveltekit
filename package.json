@@ -97,8 +97,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#4e4501f26194c7c532eab38eff6f9b0143deeaa6",
-    "@exponentialcms/richtext": "github:se7enxweb/exponentialcms-richtext#9b002f45ecdb6d4340e08b15c1250a5f81516e12",
+    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#378605dfd8cb63299cffa4bc430923178e505ab4",
+    "@exponentialcms/richtext": "github:se7enxweb/exponentialcms-richtext#10cb2feb523a252e0666d1fd82e637ea562b1312",
     "@types/node": "20.19.43",
     "eslint": "10.16.0",
     "svelte": "5.60.2",
