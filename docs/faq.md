@@ -43,7 +43,8 @@ They are private (`no-store`); tags on them would be meaningless.
 Yes: `exponentialPreviewExitHandler()`, see [previews.md](previews.md#leaving-the-preview).
 
 **Svelte 4 or 5?**
-Both: the package contains no Svelte components.
+The hooks and routes work with both (they have no Svelte code). The components (`RichText`, `ExpImage`) are Svelte 5
+components (snippets, runes), see [components.md](components.md).
 
 **Which versions?**
 Node 20+, SvelteKit 2, `@exponentialcms/client` ^1, Exponential 6.

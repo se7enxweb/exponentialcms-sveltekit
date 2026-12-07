@@ -54,9 +54,10 @@ server loads only.
 
 ### HTML from the CMS
 
-Rich text (`html` of a `RichText` field) is HTML the editors control. Render it with `{@html}` only when you trust the
-editors, or render it with `@exponentialcms/richtext` (`toHtml()`, allow-list based). Svelte escapes every other
-interpolation for you.
+Rich text (`html` of a `RichText` field) is HTML the editors control. Do not put it in `{@html}`. Ask for the field's
+`xml` and render it with the `RichText` component of `@exponentialcms/sveltekit/components`, which builds Svelte
+elements from the parsed tree (no `{@html}`, unsafe link addresses dropped); see [components.md](components.md).
+`ExpImage` accepts only safe image addresses. Svelte escapes every other interpolation for you.
 
 ### Webhooks
 

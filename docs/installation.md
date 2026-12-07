@@ -21,11 +21,17 @@ npm install @exponentialcms/client @exponentialcms/sveltekit
 
 The package has **no runtime dependencies**. `@exponentialcms/client` (`^1.0.0`) is a **peer dependency**: install it
 yourself, and use the same copy for your client and this package. It does not depend on `@sveltejs/kit` either: its
-types are structural and accept SvelteKit's.
+types are structural and accept SvelteKit's. The components (`@exponentialcms/sveltekit/components`) also need the
+optional peers `svelte` (`^5.0.0`, in every SvelteKit 2 app) and `@exponentialcms/richtext` (`^1.0.0`):
 
-### Before the first npm release
+```bash
+npm install @exponentialcms/richtext
+```
 
-Until 1.0.0 is on the npm registry, install both from GitHub. Both packages build themselves on install (`prepare`):
+### From GitHub
+
+To try a commit that is not on the npm registry, install from GitHub. The packages build themselves on install
+(`prepare`):
 
 ```bash
 npm install github:se7enxweb/exponentialcms-client github:se7enxweb/exponentialcms-sveltekit
@@ -42,10 +48,10 @@ Pin commits for reproducible builds (`github:se7enxweb/exponentialcms-sveltekit#
 |---|---|---|
 | Node.js | 20, 22, 24 | yes |
 | SvelteKit | 2.x | the types: yes (copied shapes of SvelteKit 2 in `test/kit-types.test.ts`); a running SvelteKit app: no |
-| Svelte | 4 and 5 (the package has no Svelte code) | no |
+| Svelte | 5 for the components (`^5.0.0`); the hooks and routes have no Svelte code | the components: yes, compiled with Svelte 5.60 and rendered with `svelte/server` in the unit tests |
 | adapters | `adapter-node`, `adapter-vercel`, `adapter-netlify`, `adapter-cloudflare`, `adapter-static` | no; the package uses only Web `Request`, `Response`, `Headers` and `fetch` |
 | `@exponentialcms/client` | `^1.0.0` | yes |
-| Exponential | 6.0 and later, GraphQL API on | through the client's contract tests |
+| Exponential | 6.0.15 or later (main), GraphQL API on | through the client's contract tests |
 
 "No" means: the package uses only standard Web APIs that these provide, but CI does not run them. Report a problem
 with one as a bug.
@@ -59,7 +65,9 @@ server loads, universal loads and `+server.ts` routes; in a universal load it al
 
 ## Module formats
 
-ESM (`import`) and CommonJS (`require`), both typed. SvelteKit uses ESM. The package is `sideEffects: false`.
+ESM (`import`) and CommonJS (`require`), both typed. SvelteKit uses ESM. The package is `sideEffects: false`. The
+components entry (`@exponentialcms/sveltekit/components`) is `.svelte` source under the `svelte` export condition,
+for your app's Svelte compiler; `require()` of it throws an error that says so (a `.svelte` file needs the compiler).
 
 ## TypeScript
 
@@ -83,7 +91,7 @@ See [troubleshooting.md](troubleshooting.md).
 | Package | Adds |
 |---|---|
 | `@exponentialcms/client` | the client (required) |
-| `@exponentialcms/richtext` | rich text to HTML for `{@html}` |
+| `@exponentialcms/richtext` | the rich text parser the `RichText` component needs ([components.md](components.md)) |
 | `@exponentialcms/query` | typed query builders for `node`, `children`, `search` |
 | `@exponentialcms/write` | mutations, preview tokens |
 | `@exponentialcms/codegen` | types generated from the site's classes |

@@ -1,8 +1,8 @@
 # Documentation of @exponentialcms/sveltekit
 
 **What this is.** The map of every page about `@exponentialcms/sveltekit`: queries in SvelteKit load functions with
-the cache tags of each page in one header, the webhook route that purges changed pages, and draft previews. **When to
-use it.** Start here.
+the cache tags of each page in one header, the webhook route that purges changed pages, draft previews, and the
+`RichText` and `ExpImage` components. **When to use it.** Start here.
 
 Quick example:
 
@@ -20,7 +20,7 @@ export const handleFetch: HandleFetch = exponentialHandleFetch();
 | You are | Read, in this order |
 |---|---|
 | **new to Exponential or SvelteKit** | [getting-started.md](getting-started.md), [exponential-background.md](exponential-background.md), [examples 01 to 04](../examples/README.md), [glossary.md](glossary.md) |
-| **a framework developer** | [hooks-and-loads.md](hooks-and-loads.md), [caching.md](caching.md), [revalidation.md](revalidation.md), [previews.md](previews.md), [rendering-ssr-ssg-edge.md](rendering-ssr-ssg-edge.md), [testing.md](testing.md) |
+| **a framework developer** | [hooks-and-loads.md](hooks-and-loads.md), [caching.md](caching.md), [revalidation.md](revalidation.md), [previews.md](previews.md), [components.md](components.md), [rendering-ssr-ssg-edge.md](rendering-ssr-ssg-edge.md), [testing.md](testing.md) |
 | **operations** | [installation.md](installation.md), [revalidation.md](revalidation.md), [security.md](security.md), [performance.md](performance.md), [troubleshooting.md](troubleshooting.md) |
 | **a maintainer** | [maintainers.md](maintainers.md), [api-reference.md](api-reference.md), [upgrading.md](upgrading.md) |
 
@@ -32,6 +32,7 @@ export const handleFetch: HandleFetch = exponentialHandleFetch();
 | [installation.md](installation.md) | package managers, compatibility, TypeScript |
 | [configuration.md](configuration.md) | every option and parameter, with type, default and example |
 | [hooks-and-loads.md](hooks-and-loads.md) | deep dive: what happens on each request, server vs universal loads, streaming, chaining |
+| [components.md](components.md) | `RichText` and `ExpImage`: rich text and image aliases as Svelte components |
 | [revalidation.md](revalidation.md) | deep dive: the webhook route, purge functions per CDN, guarantees |
 | [previews.md](previews.md) | deep dive: the preview flow, the exit route, the checks |
 | [authentication.md](authentication.md) | which credentials where, keys in `$lib/server`, signed-in visitors |

@@ -18,9 +18,14 @@ src/
   index.ts      the public API: every export, nothing else
   load.ts       exponentialQuery, exponentialHandle, exponentialHandleFetch, cacheTagsOf, isApiHeader, TAGS_LOCAL, types
   endpoints.ts  exponentialWebhookHandler, exponentialPreviewHandler, previewTokenOf, safeRedirectPath, PREVIEW_COOKIE
+  components/   the Svelte 5 components, shipped as source (exports "./components", condition "svelte"):
+                RichText.svelte, RichTextNodes.svelte (renders itself for children), ExpImage.svelte,
+                index.js (the entry) and index.d.ts (their types, written by hand)
 test/
   sveltekit.test.ts   behavior, against fake fetch functions
   kit-types.test.ts   compile-time check against SvelteKit 2's type shapes (copied, SvelteKit is not a dependency)
+  components.test.ts  renders the Svelte components with svelte/server (compiled by scripts/compile-svelte.mjs)
+  svelte/             Svelte test fixtures (Harness.svelte passes every snippet)
 examples/        runnable examples; _mock/site.ts (the site), _mock/kit.ts (SvelteKit's request pipeline)
 scripts/         build, test, docs and examples tooling
 docs/            these pages; api-reference.md is generated
@@ -43,8 +48,8 @@ Design rules:
 | `npm run build` | ESM and CommonJS builds into `dist/` |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `test` |
 | `npm run lint` | ESLint (typescript-eslint strict) |
-| `npm test` | compiles and runs `test/` with `node --test` |
-| `npm run docs:api` | regenerates `docs/api-reference.md` from the TSDoc of `src/` |
+| `npm test` | compiles `test/` (tsc) and the `.svelte` files (`scripts/compile-svelte.mjs`, server output, warnings fail), runs `test/` with `node --test` |
+| `npm run docs:api` | regenerates `docs/api-reference.md` from the TSDoc of `src/index.ts` and `src/components/index.d.ts` |
 | `npm run docs:check` | fails on a stale API reference, an export without TSDoc or `@example`, an unclosed fence in an example; type-checks every TypeScript block of the README, the docs and the example READMEs against the built package (`scripts/doc-globals.d.ts` and `scripts/doc-shims.d.ts` declare the ambient names and SvelteKit's modules) |
 | `npm run examples` | compiles `examples/` and runs each `main.ts` |
 
