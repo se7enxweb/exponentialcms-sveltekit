@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/sveltekit",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "SvelteKit integration for the Exponential CMS: queries in load functions with the purge tags of the page, the webhook route that drops cached pages on content changes, draft previews, and Svelte components for rich text and image aliases.",
   "keywords": [
     "exponential",
@@ -79,8 +79,8 @@
     "examples": "node scripts/clean.mjs build-examples && tsc -p tsconfig.examples.json && node scripts/run-examples.mjs"
   },
   "peerDependencies": {
-    "@exponentialcms/client": "^1.0.0",
-    "@exponentialcms/richtext": "^1.0.0",
+    "@exponentialcms/client": "^1.0.2",
+    "@exponentialcms/richtext": "^1.0.2",
     "svelte": "^5.0.0"
   },
   "peerDependenciesMeta": {
@@ -97,8 +97,8 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@exponentialcms/client": "github:se7enxweb/exponentialcms-client#4e4501f26194c7c532eab38eff6f9b0143deeaa6",
-    "@exponentialcms/richtext": "github:se7enxweb/exponentialcms-richtext#9b002f45ecdb6d4340e08b15c1250a5f81516e12",
+    "@exponentialcms/client": "^1.0.2",
+    "@exponentialcms/richtext": "^1.0.2",
     "@types/node": "20.19.43",
     "eslint": "10.16.0",
     "svelte": "5.60.2",
