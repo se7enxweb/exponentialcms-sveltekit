@@ -1,6 +1,6 @@
 {
   "name": "@exponentialcms/sveltekit",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "SvelteKit integration for the Exponential CMS: queries in load functions with the purge tags of the page, the webhook route that drops cached pages on content changes, draft previews, and Svelte components for rich text and image aliases.",
   "keywords": [
     "exponential",
