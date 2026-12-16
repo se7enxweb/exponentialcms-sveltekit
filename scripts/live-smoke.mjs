@@ -10,7 +10,10 @@ if (!url) {
   process.exit(1);
 }
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const entries = Object.keys(pkg.exports ?? { '.': {} }).filter((k) => k !== './package.json');
+// ./components holds Svelte components (.svelte), loaded by the Svelte compiler of an app, not by Node; the unit
+// tests render them.
+const needsCompiler = new Set(['./components']);
+const entries = Object.keys(pkg.exports ?? { '.': {} }).filter((k) => k !== './package.json' && !needsCompiler.has(k));
 const require = createRequire(import.meta.url);
 for (const entry of entries) {
   const spec = entry === '.' ? pkg.name : `${pkg.name}/${entry.replace(/^\.\//, '')}`;

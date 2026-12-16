@@ -12,9 +12,6 @@ dependencies (`@exponentialcms/client` is a peer).
 
 ## Install
 
-> Not on npm yet: until the first release, install from GitHub with
-> `npm i github:se7enxweb/exponentialcms-sveltekit` (and the same for its peers).
-
 ```sh
 npm i @exponentialcms/sveltekit @exponentialcms/client
 ```
